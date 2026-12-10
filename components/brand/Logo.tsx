@@ -3,7 +3,8 @@
 
 export const LOGO_PATHS = {
   bar: { x: 0, y: 0, width: 12, height: 4 },
-  chevron: "M0 4 H5.66 L11.66 10 L5.66 16 H0 L6 10 Z",
+  // Tip lands on x=12 so the point aligns optically with the bars; the 0.25 lip hides under the bar to kill the antialias seam.
+  chevron: "M0 3.75 H6 V4 L12 10 L6 16 H0 L6 10 L0 4 Z",
   underscore: { x: 0, y: 16, width: 12, height: 4 },
   d: "M15 0 H22 L28 6 V14 L22 20 H15 Z M19 4 V16 H20.3 L24 12.3 V7.7 L20.3 4 Z",
 };

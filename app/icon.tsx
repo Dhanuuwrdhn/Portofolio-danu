@@ -19,7 +19,7 @@ export default function Icon() {
           borderRadius: 59,
         }}
       >
-        <svg width="171" height="122" viewBox="0 0 28 20">
+        <svg width="196" height="140" viewBox="0 0 28 20">
           <rect {...LOGO_PATHS.bar} fill="#FFFFFF" />
           <path d={LOGO_PATHS.chevron} fill="#FFFFFF" />
           <rect {...LOGO_PATHS.underscore} fill="#10B981" />
