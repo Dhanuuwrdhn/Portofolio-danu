@@ -5,6 +5,7 @@ export const alt = "Syahrial Danu — Software Engineer";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+// Everything sits in the middle 630px: chat apps such as WhatsApp crop this image to a centred square.
 export default function OpengraphImage() {
   return new ImageResponse(
     (
@@ -14,86 +15,20 @@ export default function OpengraphImage() {
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "space-between",
-          background: "#10151D",
-          backgroundImage:
-            "radial-gradient(circle at 12% 8%, rgba(16,185,129,0.18), transparent 42%), radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px)",
-          backgroundSize: "100% 100%, 30px 30px",
-          fontFamily: "monospace",
-          padding: 76,
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#0a0a0b",
+          backgroundImage: "radial-gradient(circle at 50% 42%, #2a2a2c, #0a0a0b 62%)",
         }}
       >
-        {/* top: brand mark + prompt */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              width: 96,
-              height: 96,
-              borderRadius: 22,
-              background: "#FFFFFF",
-            }}
-          >
-            <svg width="56" height="56" viewBox="0 0 24 24">
-              <path d={LOGO_PATHS.top} fill="#18181B" />
-              <path d={LOGO_PATHS.bottom} fill="#18181B" />
-            </svg>
-          </div>
-          <div style={{ display: "flex", marginTop: 28, fontSize: 26 }}>
-            <span style={{ color: "#FFA23E" }}>visitor@Danu.me:~$</span>
-            <span style={{ color: "#64748b", marginLeft: 14 }}>whois</span>
-          </div>
+        <svg width="270" height="270" viewBox="0 0 24 24">
+          <path d={LOGO_PATHS.top} fill="#FFFFFF" />
+          <path d={LOGO_PATHS.bottom} fill="#FFFFFF" />
+        </svg>
+        <div style={{ display: "flex", marginTop: 52, color: "#FFFFFF", fontSize: 78, letterSpacing: -1.5 }}>
+          Syahrial Danu
         </div>
-
-        {/* middle: name + role */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div
-            style={{
-              display: "flex",
-              color: "#ffffff",
-              fontSize: 92,
-              fontWeight: 700,
-              letterSpacing: -2,
-            }}
-          >
-            Syahrial Danu
-          </div>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              marginTop: 16,
-              fontSize: 32,
-            }}
-          >
-            <div style={{ display: "flex", width: 40, height: 3, background: "#10B981", marginRight: 18 }} />
-            <span style={{ color: "#cbd5e1" }}>Software Engineer</span>
-          </div>
-        </div>
-
-        {/* footer: domain + socials */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", width: "100%", height: 1, background: "#1e293b", marginBottom: 26 }} />
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", color: "#10B981", fontSize: 28 }}>
-              <span style={{ color: "#475569", marginRight: 12 }}>~$</span>
-              syahrialdanu.my.id
-            </div>
-            <div style={{ display: "flex", alignItems: "center", color: "#94a3b8", fontSize: 22 }}>
-              <span>in/dhanuwardhana</span>
-              <span style={{ margin: "0 14px", color: "#475569" }}>·</span>
-              <span>github.com/Dhanuuwrdhn</span>
-            </div>
-          </div>
-        </div>
+        <div style={{ display: "flex", marginTop: 10, color: "#A1A1AA", fontSize: 38 }}>Software Engineer</div>
       </div>
     ),
     { ...size }
