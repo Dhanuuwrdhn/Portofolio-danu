@@ -9,15 +9,12 @@ import { aboutData } from "@/app/data/about";
 import { experiences } from "@/app/data/experiences";
 import { projects } from "@/app/data/projects";
 import { contactEmail, resumePdfPath, socialLinks } from "@/app/data/socials";
-import ChatBot from "@/app/components/ChatBot";
-import type { Waypoint } from "@/app/components/Scene3D";
 
 // WebGL needs the browser; load three.js only on the client.
 const Scene3D = dynamic(() => import("@/app/components/Scene3D"), { ssr: false });
 
 type Item = {
   key: string;
-  waypoint: Waypoint;
   label: string;
   title: string;
   subtitle?: string;
@@ -28,8 +25,6 @@ type Item = {
 type Section = { name: string; items: Item[] };
 
 const firstParagraph = (s: string) => s.split(/\n\s*\n/)[0].trim();
-// Spread n items around one scene so each gets its own camera angle (moving sideways).
-const orbit = (i: number, n: number, spread: number) => (n <= 1 ? 0 : (i / (n - 1) - 0.5) * spread);
 
 function buildSections(): Section[] {
   return [
@@ -38,7 +33,6 @@ function buildSections(): Section[] {
       items: [
         {
           key: "intro",
-          waypoint: { scene: 0, angle: 0, radius: 7 },
           label: "Portfolio",
           title: "Syahrial Danu",
           subtitle: "Software Engineer · Web · Mobile · AI",
@@ -50,7 +44,6 @@ function buildSections(): Section[] {
       items: [
         {
           key: "about",
-          waypoint: { scene: 1, angle: 0.5, radius: 6.5 },
           label: "About",
           title: aboutData[0].heading,
           body: firstParagraph(aboutData[0].description),
@@ -60,9 +53,8 @@ function buildSections(): Section[] {
     },
     {
       name: "Experience",
-      items: experiences.map((e, i, all) => ({
+      items: experiences.map((e) => ({
         key: `exp-${e.id}`,
-        waypoint: { scene: 2, angle: orbit(i, all.length, 2.4), radius: 7 - (i % 2) },
         label: `${e.type === "education" ? "Education" : "Experience"} · ${e.date}`,
         title: e.title,
         subtitle: e.company,
@@ -72,9 +64,8 @@ function buildSections(): Section[] {
     },
     {
       name: "Projects",
-      items: projects.map((p, i, all) => ({
+      items: projects.map((p) => ({
         key: `proj-${p.id}`,
-        waypoint: { scene: 3, angle: orbit(i, all.length, 3.2), radius: 6.5 + (i % 3) * 0.6 },
         label: `Project · ${{ paid: "Client work", freelance: "Freelance", personal: "Personal" }[p.type]}`,
         title: p.title,
         subtitle: p.company,
@@ -88,7 +79,6 @@ function buildSections(): Section[] {
       items: [
         {
           key: "contact",
-          waypoint: { scene: 4, angle: 0, radius: 7 },
           label: "Contact",
           title: "Let's build something",
           subtitle: "Open to collaborations and new roles.",
@@ -103,7 +93,7 @@ function buildSections(): Section[] {
   ];
 }
 
-const LOCK_MS = 1100; // one move per gesture; roughly the camera tween length
+const LOCK_MS = 1100; // one move per gesture; roughly the morph length
 type Pos = { s: number; i: number; dir: "up" | "down" | "left" | "right" };
 
 export default function Showcase() {
@@ -111,15 +101,13 @@ export default function Showcase() {
   const [pos, setPos] = useState<Pos>({ s: 0, i: 0, dir: "down" });
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
-  const [webgl, setWebgl] = useState(false);
+  const [motionMode, setMotionMode] = useState<"full" | "still" | null>(null);
   const posRef = useRef(pos);
   const lockUntil = useRef(0);
 
   useEffect(() => {
-    // Reduced-motion users get the same sections without the 3D layer.
-    const ok = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setWebgl(ok);
-    if (!ok) setReady(true);
+    // Reduced-motion users get the same drawings, standing still.
+    setMotionMode(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "full");
   }, []);
 
   const move = useCallback((next: Pos, force = false) => {
@@ -154,11 +142,9 @@ export default function Showcase() {
     let lastWheel = 0;
     let gestureUsed = false;
     let touch: { x: number; y: number } | null = null;
-    const inNativeScroll = (t: EventTarget | null) =>
-      t instanceof Element && !!t.closest("[data-native-scroll]");
 
     const onWheel = (e: WheelEvent) => {
-      if (menuOpen || inNativeScroll(e.target)) return;
+      if (menuOpen) return;
       e.preventDefault();
       const now = performance.now();
       // A pause between wheel events starts a new gesture; trackpad inertia stays in the old one.
@@ -179,7 +165,7 @@ export default function Showcase() {
       }
     };
     const onTouchStart = (e: TouchEvent) => {
-      touch = inNativeScroll(e.target) ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      touch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
     const onTouchEnd = (e: TouchEvent) => {
       if (!touch || menuOpen) return;
@@ -230,7 +216,9 @@ export default function Showcase() {
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-[#0a0a0b] text-white selection:bg-white/20">
-      {webgl && <Scene3D waypoint={item.waypoint} onReady={() => setReady(true)} />}
+      {motionMode && (
+        <Scene3D shape={item.key} dir={pos.dir} still={motionMode === "still"} onReady={() => setReady(true)} />
+      )}
 
       {/* Vignette keeps text readable over the brighter smoke. */}
       <div
@@ -347,12 +335,13 @@ export default function Showcase() {
                 </p>
               ),
               item.body && (
-                <p key="b" className="mt-5 md:mt-8 text-sm md:text-[15px] leading-6 md:leading-7 text-white/70 line-clamp-5 md:line-clamp-6">
+                <p key="b" className="mt-5 md:mt-8 text-sm md:text-[15px] leading-6 md:leading-7 text-white/70 line-clamp-5 md:line-clamp-6 max-md:[@media(max-height:700px)]:line-clamp-3">
                   {item.body}
                 </p>
               ),
+              // Short phones drop the tags so the text stays clear of the drawing above it.
               item.tags?.length && (
-                <p key="g" className="mt-6 text-[10px] uppercase tracking-[0.35em] text-white/40">
+                <p key="g" className="max-md:[@media(max-height:700px)]:hidden mt-6 text-[10px] uppercase tracking-[0.35em] text-white/40">
                   {item.tags.join("  /  ")}
                 </p>
               ),
@@ -483,11 +472,6 @@ export default function Showcase() {
           </svg>
         </button>
       )}
-
-      {/* Chatbot keeps its own scrolling; paging ignores wheel/touch inside it. */}
-      <div data-native-scroll className="relative z-40">
-        <ChatBot theme="dark" />
-      </div>
     </main>
   );
 }
