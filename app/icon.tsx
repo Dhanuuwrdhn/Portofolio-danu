@@ -19,11 +19,9 @@ export default function Icon() {
           borderRadius: 59,
         }}
       >
-        <svg width="196" height="140" viewBox="0 0 28 20">
-          <rect {...LOGO_PATHS.bar} fill="#FFFFFF" />
-          <path d={LOGO_PATHS.chevron} fill="#FFFFFF" />
-          <rect {...LOGO_PATHS.underscore} fill="#10B981" />
-          <path d={LOGO_PATHS.d} fill="#FFFFFF" fillRule="evenodd" />
+        <svg width="152" height="152" viewBox="0 0 24 24">
+          <path d={LOGO_PATHS.top} fill="#FFFFFF" />
+          <path d={LOGO_PATHS.bottom} fill="#FFFFFF" />
         </svg>
       </div>
     ),

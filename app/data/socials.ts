@@ -1,4 +1,4 @@
-export const contactEmail = "Dhanuwardhan12@gmail.com";
+export const contactEmail = "work@syahrialdanu.my.id";
 
 export const socialLinks = {
   github: "https://github.com/Dhanuuwrdhn",

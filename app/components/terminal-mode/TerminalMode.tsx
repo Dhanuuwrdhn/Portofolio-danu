@@ -235,7 +235,7 @@ export default function TerminalMode() {
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-[#10151D] font-mono text-[#C8D1DC] selection:bg-[#10B981]/35">
       <header className="flex h-14 flex-none items-center justify-between border-b border-[#273344] bg-[#131821] pl-4 pr-3 sm:px-6">
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <LogoMark color="#F4F4F5" className="h-[18px] w-[25px]" title="Danu monogram" />
+          <LogoMark color="#F4F4F5" className="h-5 w-5" title="Danu monogram" />
           <span className="text-[12.5px] text-[#F4F4F5] sm:text-[13px]">danu.me</span>
           <span className="hidden text-[13px] text-[#7D8A9C] sm:inline">~/terminal</span>
         </div>

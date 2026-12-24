@@ -36,11 +36,9 @@ export default function OpengraphImage() {
               background: "#FFFFFF",
             }}
           >
-            <svg width="64" height="46" viewBox="0 0 28 20">
-              <rect {...LOGO_PATHS.bar} fill="#18181B" />
-              <path d={LOGO_PATHS.chevron} fill="#18181B" />
-              <rect {...LOGO_PATHS.underscore} fill="#10B981" />
-              <path d={LOGO_PATHS.d} fill="#18181B" fillRule="evenodd" />
+            <svg width="56" height="56" viewBox="0 0 24 24">
+              <path d={LOGO_PATHS.top} fill="#18181B" />
+              <path d={LOGO_PATHS.bottom} fill="#18181B" />
             </svg>
           </div>
           <div style={{ display: "flex", marginTop: 28, fontSize: 26 }}>

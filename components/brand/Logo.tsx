@@ -1,50 +1,40 @@
-// "Sigma prompt" monogram: the S doubles as a ">" prompt, the D closes the pair.
-// The top bar is drawn separately so it can lift away and leave ">_" during the mode switch.
+// "Interlock" monogram: a D sliced by an S. The cut is the S, the silhouette is the D,
+// and the two halves hook into each other. One colour, so it works on any background.
 
 export const LOGO_PATHS = {
-  bar: { x: 0, y: 0, width: 12, height: 4 },
-  // Tip lands on x=12 so the point aligns optically with the bars; the 0.25 lip hides under the bar to kill the antialias seam.
-  chevron: "M0 3.75 H6 V4 L12 10 L6 16 H0 L6 10 L0 4 Z",
-  underscore: { x: 0, y: 16, width: 12, height: 4 },
-  d: "M15 0 H22 L28 6 V14 L22 20 H15 Z M19 4 V16 H20.3 L24 12.3 V7.7 L20.3 4 Z",
+  top: "M0 0H12A12 12 0 0 1 21.562 4.75H9A4.25 4.25 0 0 0 9 13.25H15A1.75 1.75 0 0 1 15 16.75H0Z",
+  bottom: "M0 19.25H15A4.25 4.25 0 0 0 15 10.75H9A1.75 1.75 0 0 1 9 7.25H23.02A12 12 0 0 1 12 24H0Z",
+  // Centre line of the S-shaped gap between the halves
+  cut: "M22.4 6H9A3 3 0 0 0 9 12H15A3 3 0 0 1 15 18H0",
 };
 
 interface LogoMarkProps {
   color?: string;
-  accent?: string;
   lifted?: boolean;
   className?: string;
   title?: string;
 }
 
-export function LogoMark({
-  color = "#18181B",
-  accent = "#10B981",
-  lifted = false,
-  className,
-  title,
-}: LogoMarkProps) {
+export function LogoMark({ color = "#18181B", lifted = false, className, title }: LogoMarkProps) {
   return (
     <svg
-      viewBox="0 0 28 20"
+      viewBox="0 0 24 24"
       className={className}
       role={title ? "img" : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
       style={{ overflow: "visible" }}
     >
-      <rect
-        {...LOGO_PATHS.bar}
+      <path
         fill={color}
+        d={LOGO_PATHS.top}
         style={{
           transform: lifted ? "translateY(-6px)" : "none",
           opacity: lifted ? 0 : 1,
           transition: "transform 180ms cubic-bezier(.3,1.6,.5,1), opacity 160ms ease",
         }}
       />
-      <path fill={color} d={LOGO_PATHS.chevron} />
-      <rect {...LOGO_PATHS.underscore} fill={accent} />
-      <path fill={color} fillRule="evenodd" d={LOGO_PATHS.d} />
+      <path fill={color} d={LOGO_PATHS.bottom} />
     </svg>
   );
 }

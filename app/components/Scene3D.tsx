@@ -3,18 +3,17 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { shapeFor } from "@/app/components/shapes";
 
-// Vertical distance between scenes. Each slide points the camera at one scene.
-const SPACING = 10;
-const SCENES = 5;
-const DEPTH = SPACING * (SCENES - 1);
-const TWEEN_MS = 1600;
+export type Direction = "up" | "down" | "left" | "right";
 
-export type Waypoint = {
-  scene: number; // which 3D scene (0..SCENES-1) the slide looks at
-  angle: number; // orbit angle around that scene, radians
-  radius: number; // camera distance
-};
+const COUNT = 3600; // particles in the drawing
+const PULSES = 120; // green particles travelling along the flow paths
+const LUT = 400; // samples per flow path
+const TRAIL = 40; // particles per pulse, fading towards the tail
+const GREEN = new THREE.Color("#10B981");
+const MORPH_MS = 1300;
+const STAGGER = 0.35; // share of the morph spent on staggered starts
 
 // Deterministic PRNG so the layout is identical on every load.
 function rng(seed: number) {
@@ -26,64 +25,187 @@ function rng(seed: number) {
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-// Camera tweens between waypoints on a fixed curve (no scroll sampling → no jitter),
-// with a small mouse parallax layered on top.
-function Rig({
-  waypoint,
-  pointer,
-}: {
-  waypoint: Waypoint;
-  pointer: React.MutableRefObject<{ x: number; y: number }>;
-}) {
-  const from = useRef({ y: 0, angle: 0, radius: 7 });
-  const cur = useRef({ y: 0, angle: 0, radius: 7 });
+// ---------- drawings → points ----------
+
+function toPath(d: string) {
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  return path;
+}
+
+type Sampled = { points: Float32Array; flows: { lut: Float32Array; length: number }[] };
+const cache = new Map<string, Sampled>();
+
+// Turns a drawing into points in a -1..1 square, evenly spaced along its lines.
+function sampleShape(key: string): Sampled {
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const { box, d, flow, fill } = shapeFor(key);
+  const r = rng(17);
+  const points = new Float32Array(COUNT * 3);
+  const put = (out: Float32Array, i: number, x: number, y: number, z: number) =>
+    out.set([(x / box) * 2 - 1, 1 - (y / box) * 2, z], i * 3);
+
+  // The flow lines are part of the drawing too, so they read even between pulses.
+  const paths = (fill ? d : [...d, ...flow]).map(toPath);
+  const lengths = paths.map((p) => p.getTotalLength());
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const onLines = fill ? Math.floor(COUNT * 0.4) : COUNT;
+  let p = 0;
+  let before = 0;
+  for (let i = 0; i < onLines; i++) {
+    const at = (i / onLines) * total;
+    while (p < paths.length - 1 && at > before + lengths[p]) before += lengths[p++];
+    const pt = paths[p].getPointAtLength(at - before);
+    // Two layers give the drawing thickness when it turns.
+    put(points, i, pt.x, pt.y, i % 2 ? 0.045 : -0.045);
+  }
+  if (fill) {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const areas = d.map((s) => new Path2D(s));
+    for (let i = onLines; i < COUNT; ) {
+      const x = r() * box;
+      const y = r() * box;
+      if (areas.some((a) => ctx.isPointInPath(a, x, y))) put(points, i++, x, y, (r() - 0.5) * 0.14);
+    }
+  }
+
+  const flows = flow.map((s) => {
+    const path = toPath(s);
+    const length = path.getTotalLength();
+    const lut = new Float32Array(LUT * 3);
+    for (let i = 0; i < LUT; i++) {
+      const pt = path.getPointAtLength((i / (LUT - 1)) * length);
+      put(lut, i, pt.x, pt.y, 0.08);
+    }
+    return { lut, length: length / box };
+  });
+
+  const sampled = { points, flows };
+  cache.set(key, sampled);
+  return sampled;
+}
+
+// ---------- the morphing drawing ----------
+
+const PUSH: Record<Direction, [number, number]> = {
+  // Particles stream the way the page is moving.
+  right: [-1, 0],
+  left: [1, 0],
+  down: [0, 1],
+  up: [0, -1],
+};
+
+function Drawing({ shape, dir, still }: { shape: string; dir: Direction; still: boolean }) {
+  const group = useRef<THREE.Group>(null);
+  const geo = useRef<THREE.BufferGeometry>(null);
+  const pulseGeo = useRef<THREE.BufferGeometry>(null);
   const start = useRef(-1);
-  const par = useRef({ x: 0, y: 0 });
+  const settled = useRef(false);
+  const { size, viewport, invalidate } = useThree();
+
+  const { positions, from, delay, drift, pulses, pulseColors } = useMemo(() => {
+    const r = rng(23);
+    const cloud = Float32Array.from({ length: COUNT * 3 }, () => (r() - 0.5) * 5);
+    return {
+      positions: cloud,
+      from: cloud.slice(),
+      delay: Float32Array.from({ length: COUNT }, () => r() * STAGGER),
+      drift: Float32Array.from({ length: COUNT * 3 }, () => r() - 0.5),
+      pulses: new Float32Array(PULSES * 3),
+      pulseColors: new Float32Array(PULSES * 3),
+    };
+  }, []);
 
   useEffect(() => {
-    from.current = { ...cur.current };
+    // Start from wherever the particles are, so a quick second swipe never jumps.
+    if (geo.current) from.set(geo.current.attributes.position.array);
     start.current = performance.now();
-  }, [waypoint]);
+    settled.current = false;
+    invalidate();
+  }, [shape, from, invalidate]);
 
-  const { size } = useThree();
-  // Portrait phones: pull the camera back and aim below the object so it floats above the text block.
-  const portrait = size.width < size.height;
-  const zoom = portrait ? 1.5 : 1;
-  const aimDrop = portrait ? 1.6 : 0;
+  useFrame(({ clock }) => {
+    if (!geo.current || !pulseGeo.current || !group.current || start.current < 0) return;
+    const { points, flows } = sampleShape(shape);
+    const t = still ? 1 : Math.min(1, (performance.now() - start.current) / MORPH_MS);
 
-  useFrame(({ camera }, dt) => {
-    const t = start.current < 0 ? 1 : Math.min(1, (performance.now() - start.current) / TWEEN_MS);
-    const e = easeInOutCubic(t);
-    const target = { y: -waypoint.scene * SPACING, angle: waypoint.angle, radius: waypoint.radius };
-    cur.current = {
-      y: THREE.MathUtils.lerp(from.current.y, target.y, e),
-      angle: THREE.MathUtils.lerp(from.current.angle, target.angle, e),
-      radius: THREE.MathUtils.lerp(from.current.radius, target.radius, e),
-    };
-    const k = 1 - Math.exp(-dt * 3);
-    par.current.x = THREE.MathUtils.lerp(par.current.x, pointer.current.x, k);
-    par.current.y = THREE.MathUtils.lerp(par.current.y, pointer.current.y, k);
+    if (!settled.current) {
+      const [px, py] = PUSH[dir];
+      const out = geo.current.attributes.position.array;
+      for (let i = 0; i < COUNT; i++) {
+        const local = Math.min(1, Math.max(0, (t - delay[i]) / (1 - STAGGER)));
+        const e = easeInOutCubic(local);
+        const swell = Math.sin(Math.PI * local);
+        const k = i * 3;
+        const push = (0.35 + drift[k] * 0.7) * swell;
+        out[k] = from[k] + (points[k] - from[k]) * e + px * push + drift[k + 1] * swell * 0.7;
+        out[k + 1] = from[k + 1] + (points[k + 1] - from[k + 1]) * e + py * push + drift[k + 2] * swell * 0.7;
+        out[k + 2] = from[k + 2] + (points[k + 2] - from[k + 2]) * e + drift[k] * swell * 1.6;
+      }
+      geo.current.attributes.position.needsUpdate = true;
+      settled.current = t === 1;
+    }
 
-    const { y, angle, radius } = cur.current;
-    // Mid-tween the camera pulls back a little so the move reads as a flight, not a slide.
-    const r = (radius + Math.sin(Math.PI * t) * 2.5) * zoom;
-    camera.position.set(
-      Math.sin(angle) * r + par.current.x * 0.6,
-      y - aimDrop + par.current.y * 0.4,
-      Math.cos(angle) * r,
-    );
-    camera.lookAt(0, y - aimDrop, 0);
+    const time = still ? 1 : clock.elapsedTime;
+    const shown = Math.max(0, (t - 0.75) * 4); // pulses light up once the drawing has formed
+    const { position: pulse, color } = pulseGeo.current.attributes;
+    for (let i = 0; i < PULSES; i++) {
+      const { lut, length } = flows[i % flows.length];
+      const slot = Math.floor(i / flows.length);
+      // Constant speed on screen, one or more evenly spaced pulses depending on the path count.
+      const pulsesOnPath = Math.ceil(PULSES / flows.length / TRAIL);
+      const phase = Math.floor(slot / TRAIL) / pulsesOnPath;
+      const tail = slot % TRAIL;
+      const u = (time * 0.32 - tail * 0.006) / Math.max(length, 0.4) + phase;
+      const at = Math.floor((((u % 1) + 1) % 1) * (LUT - 1)) * 3;
+      pulse.setXYZ(i, lut[at], lut[at + 1], lut[at + 2]);
+      const glow = shown * (1 - tail / TRAIL) ** 1.5;
+      color.setXYZ(i, GREEN.r * glow, GREEN.g * glow, GREEN.b * glow);
+    }
+    pulse.needsUpdate = color.needsUpdate = true;
+
+    if (!still) {
+      group.current.rotation.y = -0.12 + Math.sin(time * 0.45) * 0.3;
+      group.current.rotation.x = Math.sin(time * 0.33) * 0.08;
+    }
   });
-  return null;
+
+  // Beside the text column from 768px (Tailwind md), above the text block on phones.
+  const side = size.width >= 768;
+  const { width: w, height: h } = viewport;
+  const scale = side ? Math.min(1.8, w * 0.155) : Math.min(h * 0.13, w * 0.36);
+  const position: [number, number, number] = side ? [w * 0.23, 0, 0] : [0, h * 0.29, 0];
+
+  return (
+    <group ref={group} position={position} scale={scale}>
+      <points frustumCulled={false}>
+        <bufferGeometry ref={geo}>
+          <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        </bufferGeometry>
+        <pointsMaterial color="#ffffff" size={side ? 0.026 : 0.022} transparent opacity={0.95} depthWrite={false} />
+      </points>
+      <points frustumCulled={false}>
+        <bufferGeometry ref={pulseGeo}>
+          <bufferAttribute attach="attributes-position" args={[pulses, 3]} />
+          <bufferAttribute attach="attributes-color" args={[pulseColors, 3]} />
+        </bufferGeometry>
+        <pointsMaterial
+          vertexColors
+          size={0.07}
+          transparent
+          // Brightest wins: overlapping particles keep the exact brand green instead of adding up to cyan
+          blending={THREE.CustomBlending}
+          blendEquation={THREE.MaxEquation}
+          depthWrite={false}
+        />
+      </points>
+    </group>
+  );
 }
 
-// Pushes the whole world right on wide screens so it sits beside the text column.
-function useSideOffset() {
-  const { size } = useThree();
-  return size.width / size.height > 1.2 ? 1.8 : 0;
-}
-
-// ---------- shared atmosphere ----------
+// ---------- atmosphere ----------
 
 // Soft smoke puff drawn once on a 2D canvas: many faint overlapping blobs.
 function useSmokeTexture() {
@@ -110,372 +232,60 @@ function useSmokeTexture() {
 
 function Smoke() {
   const tex = useSmokeTexture();
-  const puffs = useMemo(() => {
-    const r = rng(11);
-    // A few puffs clustered behind each scene.
-    return Array.from({ length: SCENES * 3 }, (_, i) => ({
-      pos: [(r() - 0.5) * 5, -Math.floor(i / 3) * SPACING + (r() - 0.5) * 4, -3 - r() * 3] as const,
-      scale: 8 + r() * 5,
-      spin: (r() - 0.5) * 0.06,
-    }));
-  }, []);
-  const refs = useRef<(THREE.Sprite | null)[]>([]);
+  const ref = useRef<THREE.Sprite>(null);
+  const { width } = useThree((s) => s.viewport);
   useFrame((_, dt) => {
-    refs.current.forEach((s, i) => {
-      if (s) s.material.rotation += puffs[i].spin * dt;
-    });
+    if (ref.current) ref.current.material.rotation += dt * 0.03;
   });
   return (
-    <>
-      {puffs.map((p, i) => (
-        <sprite
-          key={i}
-          ref={(s) => {
-            refs.current[i] = s;
-          }}
-          position={p.pos}
-          scale={p.scale}
-        >
-          <spriteMaterial map={tex} color="#6b6b6b" transparent opacity={0.6} depthWrite={false} />
-        </sprite>
-      ))}
-    </>
+    <sprite ref={ref} position={[width * 0.3, 0, -4]} scale={11}>
+      <spriteMaterial map={tex} color="#6b6b6b" transparent opacity={0.45} depthWrite={false} />
+    </sprite>
   );
 }
 
-// Square "dust" points spread over the whole range, in two sizes for depth.
-function Stars({ count = 900 }) {
-  const [small, big] = useMemo(() => {
-    const r = rng(3);
-    const make = (n: number) => {
-      const p = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++)
-        p.set([(r() - 0.5) * 26, 8 - r() * (DEPTH + 16), (r() - 0.5) * 16], i * 3);
-      return p;
-    };
-    return [make(count), make(Math.floor(count / 8))];
-  }, [count]);
-  return (
-    <>
-      <points>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[small, 3]} />
-        </bufferGeometry>
-        <pointsMaterial color="#ffffff" size={0.03} transparent opacity={0.55} depthWrite={false} />
-      </points>
-      <points>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[big, 3]} />
-        </bufferGeometry>
-        <pointsMaterial color="#ffffff" size={0.08} transparent opacity={0.9} depthWrite={false} />
-      </points>
-    </>
-  );
-}
-
-// Floating triangular shards drifting between scenes.
-function Shards({ count = 22 }) {
-  const shards = useMemo(() => {
-    const r = rng(5);
-    return Array.from({ length: count }, () => ({
-      pos: [(r() - 0.5) * 8, 3 - r() * (DEPTH + 6), (r() - 0.5) * 6] as const,
-      size: 0.12 + r() * 0.35,
-      speed: 0.2 + r() * 0.4,
-      phase: r() * Math.PI * 2,
-    }));
-  }, [count]);
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    refs.current.forEach((m, i) => {
-      if (!m) return;
-      const s = shards[i];
-      m.rotation.set(t * s.speed + s.phase, t * s.speed * 0.7, s.phase);
-      m.position.y = s.pos[1] + Math.sin(t * s.speed + s.phase) * 0.3;
-    });
-  });
-  return (
-    <>
-      {shards.map((s, i) => (
-        <mesh
-          key={i}
-          ref={(m) => {
-            refs.current[i] = m;
-          }}
-          position={s.pos}
-        >
-          <circleGeometry args={[s.size, 3]} />
-          <meshStandardMaterial color="#6a6a6a" emissive="#141414" side={THREE.DoubleSide} flatShading />
-        </mesh>
-      ))}
-    </>
-  );
-}
-
-// Long hairline streaks; a bundle passes through every scene.
-function Streaks({ perScene = 18 }) {
-  const positions = useMemo(() => {
-    const r = rng(9);
-    const n = perScene * SCENES;
-    const p = new Float32Array(n * 6);
-    for (let i = 0; i < n; i++) {
-      const cy = -Math.floor(i / perScene) * SPACING;
-      const ox = (r() - 0.5) * 2.5;
-      const z = (r() - 0.5) * 3;
-      const tilt = 0.3 + r() * 0.2;
-      p.set([ox - 7 * tilt, cy - 7, z, ox + 7 * tilt, cy + 7, z], i * 6);
-    }
-    return p;
-  }, [perScene]);
-  return (
-    <lineSegments>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-      </bufferGeometry>
-      <lineBasicMaterial color="#ffffff" transparent opacity={0.1} depthWrite={false} />
-    </lineSegments>
-  );
-}
-
-// ---------- glow beam (bright core + view-angle faded halo; no postprocessing needed) ----------
-
-const UP = new THREE.Vector3(0, 1, 0);
-const HALO_VERT = `
-  varying float vFacing;
-  void main() {
-    vec3 n = normalize(normalMatrix * normal);
-    vFacing = abs(n.z);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }`;
-const HALO_FRAG = `
-  uniform float uIntensity;
-  varying float vFacing;
-  void main() {
-    gl_FragColor = vec4(vec3(1.0), pow(vFacing, 4.0) * 0.6 * uIntensity);
-  }`;
-
-function GlowBeam({
-  from,
-  to,
-  intensity,
-}: {
-  from: THREE.Vector3Tuple;
-  to: THREE.Vector3Tuple;
-  intensity: React.MutableRefObject<number>;
-}) {
-  const { mid, quat, len } = useMemo(() => {
-    const a = new THREE.Vector3(...from);
-    const b = new THREE.Vector3(...to);
-    const dir = b.clone().sub(a);
-    return {
-      mid: a.clone().add(b).multiplyScalar(0.5),
-      quat: new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize()),
-      len: dir.length(),
-    };
-  }, [from, to]);
-  const core = useRef<THREE.MeshBasicMaterial>(null);
-  const halo = useRef<THREE.ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ uIntensity: { value: 0 } }), []);
-  useFrame(() => {
-    if (core.current) core.current.opacity = intensity.current;
-    if (halo.current) halo.current.uniforms.uIntensity.value = intensity.current;
-  });
-  return (
-    <group position={mid} quaternion={quat}>
-      <mesh>
-        <cylinderGeometry args={[0.02, 0.02, len, 12, 1]} />
-        <meshBasicMaterial ref={core} color="#ffffff" transparent depthWrite={false} />
-      </mesh>
-      <mesh>
-        <cylinderGeometry args={[0.17, 0.17, len, 24, 1, true]} />
-        <shaderMaterial
-          ref={halo}
-          uniforms={uniforms}
-          vertexShader={HALO_VERT}
-          fragmentShader={HALO_FRAG}
-          transparent
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </mesh>
-    </group>
-  );
-}
-
-// ---------- per-scene compositions ----------
-
-// 0 · Intro: a triangle of neon tubes that flickers on, then breathes.
-function NeonTriangle() {
-  const group = useRef<THREE.Group>(null);
-  const intensity = useRef(0);
-  const corners = useMemo(
-    () =>
-      [0, 1, 2].map((i) => {
-        const a = Math.PI / 2 + (i * Math.PI * 2) / 3;
-        return [Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0] as THREE.Vector3Tuple;
-      }),
-    [],
-  );
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    intensity.current =
-      t < 1.8
-        ? Math.sin(t * 38) > 0.25
-          ? Math.min(1, t / 1.8)
-          : 0.08
-        : 0.82 + 0.18 * Math.sin(t * 1.2);
-    if (group.current) {
-      group.current.rotation.y = Math.sin(t * 0.3) * 0.6;
-      group.current.rotation.z = -0.3 + Math.sin(t * 0.2) * 0.05;
-    }
-  });
-  return (
-    <group ref={group}>
-      {corners.map((c, i) => (
-        <GlowBeam key={i} from={c} to={corners[(i + 1) % 3]} intensity={intensity} />
-      ))}
-      <GlowBeam from={[0, -2.4, 0]} to={[0, 2.4, 0]} intensity={intensity} />
-    </group>
-  );
-}
-
-// 1 · About: a ring of pale beams rising and falling like an equaliser.
-function BeamRing({ count = 40 }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  useFrame(({ clock }) => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const t = clock.elapsedTime;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      dummy.position.set(Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9);
-      dummy.rotation.set(0, -a, 0);
-      dummy.scale.set(1, 0.3 + 1.1 * (0.5 + 0.5 * Math.sin(t * 1.5 + i * 0.55)), 1);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.rotation.y = t * 0.12;
-  });
-  return (
-    <group position={[0, -SPACING, 0]} rotation={[0.4, 0, 0]}>
-      <instancedMesh ref={ref} args={[undefined, undefined, count]}>
-        <boxGeometry args={[0.035, 1.6, 0.035]} />
-        <meshBasicMaterial
-          color="#ffffff"
-          transparent
-          opacity={0.6}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </instancedMesh>
-    </group>
-  );
-}
-
-// 2 · Experience: a rolling field of points.
-function WaveField({ side = 56 }) {
-  const ref = useRef<THREE.BufferGeometry>(null);
-  const positions = useMemo(() => {
-    const p = new Float32Array(side * side * 3);
-    for (let i = 0; i < side; i++)
-      for (let j = 0; j < side; j++) {
-        const k = (i * side + j) * 3;
-        p[k] = (i / (side - 1) - 0.5) * 8;
-        p[k + 2] = (j / (side - 1) - 0.5) * 8;
-      }
-    return p;
-  }, [side]);
-  useFrame(({ clock }) => {
-    const geo = ref.current;
-    if (!geo) return;
-    const t = clock.elapsedTime;
-    const arr = geo.attributes.position.array as Float32Array;
-    for (let k = 0; k < arr.length; k += 3) {
-      arr[k + 1] = 0.4 * Math.sin(arr[k] * 1.1 + t) + 0.28 * Math.cos(arr[k + 2] * 1.4 + t * 0.8);
-    }
-    geo.attributes.position.needsUpdate = true;
-  });
-  return (
-    <points position={[0, -SPACING * 2 - 0.8, 0]} rotation={[0.35, 0, 0]}>
-      <bufferGeometry ref={ref}>
-        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-      </bufferGeometry>
-      <pointsMaterial color="#d9d9d9" size={0.035} transparent opacity={0.75} depthWrite={false} />
-    </points>
-  );
-}
-
-// 3 · Projects: a breathing sphere of points.
-function ParticleSphere({ count = 1600 }) {
+function Stars({ count = 420 }) {
   const ref = useRef<THREE.Points>(null);
-  // Fibonacci sphere: evenly spread points with no clustering at the poles.
   const positions = useMemo(() => {
-    const p = new Float32Array(count * 3);
-    const golden = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < count; i++) {
-      const y = 1 - (i / (count - 1)) * 2;
-      const r = Math.sqrt(1 - y * y);
-      p.set([Math.cos(golden * i) * r * 2, y * 2, Math.sin(golden * i) * r * 2], i * 3);
-    }
-    return p;
+    const r = rng(3);
+    return Float32Array.from({ length: count * 3 }, (_, i) =>
+      // Kept behind the drawing: a star close to the camera would show up as a grey square.
+      i % 3 === 2 ? -r() * 9 : (r() - 0.5) * 26,
+    );
   }, [count]);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const t = clock.elapsedTime;
-    ref.current.rotation.y = t * 0.1;
-    ref.current.scale.setScalar(1 + 0.06 * Math.sin(t * 1.6));
+  useFrame((_, dt) => {
+    if (ref.current) ref.current.rotation.z += dt * 0.006;
   });
   return (
-    <points ref={ref} position={[0, -SPACING * 3, 0]}>
+    <points ref={ref}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
-      <pointsMaterial color="#ffffff" size={0.03} transparent opacity={0.8} depthWrite={false} />
+      <pointsMaterial color="#ffffff" size={0.03} transparent opacity={0.4} depthWrite={false} />
     </points>
   );
 }
 
-// 4 · Contact: a slowly turning wire polyhedron.
-function WireShell() {
-  const ref = useRef<THREE.LineSegments>(null);
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(2.1, 1)), []);
-  useEffect(() => () => edges.dispose(), [edges]);
-  useFrame((_, dt) => {
-    if (!ref.current) return;
-    ref.current.rotation.y += dt * 0.12;
-    ref.current.rotation.x += dt * 0.05;
+// Small mouse parallax.
+function Rig({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: number }> }) {
+  useFrame(({ camera }, dt) => {
+    const k = 1 - Math.exp(-dt * 3);
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, pointer.current.x * 0.4, k);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, pointer.current.y * 0.3, k);
+    camera.lookAt(0, 0, 0);
   });
-  return (
-    <lineSegments ref={ref} geometry={edges} position={[0, -SPACING * 4, 0]}>
-      <lineBasicMaterial color="#ffffff" transparent opacity={0.4} depthWrite={false} />
-    </lineSegments>
-  );
-}
-
-function World() {
-  const x = useSideOffset();
-  return (
-    <group position={[x, 0, 0]}>
-      <Smoke />
-      <Stars />
-      <Streaks />
-      <Shards />
-      <NeonTriangle />
-      <BeamRing />
-      <WaveField />
-      <ParticleSphere />
-      <WireShell />
-    </group>
-  );
+  return null;
 }
 
 export default function Scene3D({
-  waypoint,
+  shape,
+  dir,
+  still,
   onReady,
 }: {
-  waypoint: Waypoint;
+  shape: string;
+  dir: Direction;
+  still: boolean; // reduced motion: show each drawing without moving it
   onReady?: () => void;
 }) {
   const pointer = useRef({ x: 0, y: 0 });
@@ -494,6 +304,7 @@ export default function Scene3D({
     <div className="fixed inset-0 pointer-events-none" aria-hidden="true">
       <Canvas
         dpr={[1, 1.5]}
+        frameloop={still ? "demand" : "always"}
         camera={{ position: [0, 0, 7], fov: 50 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
@@ -501,10 +312,10 @@ export default function Scene3D({
           onReady?.();
         }}
       >
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[3, 5, 4]} intensity={1.3} />
-        <Rig waypoint={waypoint} pointer={pointer} />
-        <World />
+        {!still && <Rig pointer={pointer} />}
+        <Smoke />
+        <Stars />
+        <Drawing shape={shape} dir={dir} still={still} />
       </Canvas>
     </div>
   );

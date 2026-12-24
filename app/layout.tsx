@@ -75,7 +75,7 @@ const personSchema = {
   url: siteUrl,
   jobTitle: "Software Engineer",
   description,
-  worksFor: { "@type": "Organization", name: "Sprout Digital Labs" },
+  worksFor: { "@type": "Organization", name: "Labamu" },
   alumniOf: { "@type": "CollegeOrUniversity", name: "Universitas Budi Luhur" },
   knowsAbout: [
     "Next.js",

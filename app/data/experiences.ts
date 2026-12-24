@@ -11,11 +11,19 @@ export type Experience = {
 
 export const experiences: Experience[] = [
   {
+    id: 5,
+    title: "Software Engineer",
+    company: "Labamu",
+    date: "Nov 2026 - Present",
+    description: `Working as a Software Engineer at Labamu, an SME SaaS product serving Indonesian businesses.`,
+    type: "work",
+  },
+  {
     id: 4,
     title: "Software Engineer",
     company: "Sprout Digital Labs",
-    date: "Feb 2025 - Present",
-    description: `Working as a Software Engineer at Sprout Digital Labs, contributing to the Labamu platform — an SME SaaS product serving Indonesian businesses. Involved across mobile and backend development using Flutter and NestJS, handling everything from new feature delivery to production bug fixes.
+    date: "Feb 2026 - Oct 2026",
+    description: `Worked as a Software Engineer at Sprout Digital Labs, contributing to the Labamu platform — an SME SaaS product serving Indonesian businesses. Involved across mobile and backend development using Flutter and NestJS, handling everything from new feature delivery to production bug fixes.
 
 Revamped the OTP authentication flow to improve reliability and user experience. Resolved critical issues in payment and auth flows, integrated analytics and observability tools including MoEngage, PostHog, and Datadog, and drove API and app load performance improvements through targeted optimizations.`,
     skills: [
@@ -32,7 +40,7 @@ Revamped the OTP authentication flow to improve reliability and user experience.
     id: 2,
     title: "Software Engineer & Technical Leader",
     company: "PT Global Innovation Technology",
-    date: "Dec 2023 - Feb 2025",
+    date: "Dec 2023 - Feb 2026",
     description: `Led the end-to-end delivery of multiple web, mobile, and AI-driven products while contributing hands-on across architecture, development, and deployment. Worked on ERP and workshop management systems, SME applications with payment and inventory features, C2C marketplace development, internal project management tools, and AI solutions including monitoring, chatbot, and OCR initiatives.
 
 Built scalable applications using React, Next.js, Express.js, Laravel, React Native, Flutter, and Kotlin, while also supporting DevOps workflows with Docker, Portainer, and GitHub-based CI/CD.`,
