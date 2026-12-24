@@ -14,7 +14,7 @@ export const projects: Project[] = [
   {
     id: 11,
     title: "SPEKTRA",
-    company: "Bornworks · PLN UIW Banten",
+    company: "Freelance · PLN UIW Banten",
     date: "2026-01-01",
     description:
       "Sistem Pemantauan Kerawanan Transmisi: a monitoring platform for transmission-tower vulnerability at PLN UIW Banten. Field teams see towers, substations and transmission lines on an interactive map, log inspections, and flag towers that need attention, with role-based access for admins and technicians.",
@@ -32,7 +32,7 @@ export const projects: Project[] = [
   {
     id: 12,
     title: "Invoice·PDF",
-    company: "Bornworks",
+    company: "Freelance",
     date: "2026-01-01",
     description:
       "An invoice builder for Indonesian freelancers and consultants. Users fill in sender, client and line items, then download a proper Indonesian invoice as PDF, complete with the amount in words (terbilang), payment terms (termin), PPN and a signature block, with user accounts to sign in.",

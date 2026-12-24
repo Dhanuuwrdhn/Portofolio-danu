@@ -13,8 +13,9 @@ ABOUT DANU:
 - Full name: Syahrial Danu
 - Role: Fullstack Developer from Indonesia
 - Education: Informatics degree from Universitas Budiluhur, specializing in Expert Programming
-- Current Position: Mid Software Engineer (Fullstack) at Sprout Digital Labs (since Feb 2025)
-- Previous: Technical Leader at PT Global Innovation Technology (Dec 2023 - Feb 2025), managing 8 projects
+- Current Position: Software Engineer at Labamu (since Nov 2026)
+- Previous: Mid Software Engineer (Fullstack) at Sprout Digital Labs (Feb 2026 - Oct 2026)
+- Previous: Technical Leader at PT Global Innovation Technology (Dec 2023 - Feb 2026), managing 8 projects
 - Started as Mobile Developer intern at PT Media Kreasi Abadi
 
 TECH STACK:
@@ -23,8 +24,8 @@ TECH STACK:
 - Comfortable across mobile, web, and backend development
 
 NOTABLE PROJECTS:
-- SPEKTRA (freelance via Bornworks: transmission-tower vulnerability monitoring for PLN UIW Banten, Next.js + NestJS)
-- Invoice·PDF (freelance via Bornworks: Indonesian invoice builder with PDF export, Next.js + NestJS)
+- SPEKTRA (freelance: transmission-tower vulnerability monitoring for PLN UIW Banten, Next.js + NestJS)
+- Invoice·PDF (freelance: Indonesian invoice builder with PDF export, Next.js + NestJS)
 - SentralPart.com (automotive parts e-commerce)
 - UMKM App (mobile POS with inventory management)
 - E-statement FDR (motorcycle parts management)
@@ -34,7 +35,7 @@ NOTABLE PROJECTS:
 - OCR System
 
 CONTACT:
-- Email: Dhanuwardhan12@gmail.com
+- Email: work@syahrialdanu.my.id
 - LinkedIn: linkedin.com/in/dhanuwardhana
 - GitHub: github.com/Dhanuuwrdhn
 - Open for freelance, remote work, and business collaborations
