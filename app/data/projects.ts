@@ -26,7 +26,7 @@ export const projects: Project[] = [
       { id: 5, title: "Leaflet" },
     ],
     type: "freelance",
-    link: "https://spektra.biz.id/login",
+    link: "#",
     imageUrl: "/photos/spektra.webp",
   },
   {
