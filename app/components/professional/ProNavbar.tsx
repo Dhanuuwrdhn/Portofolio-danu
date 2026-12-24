@@ -46,7 +46,7 @@ export default function ProNavbar() {
     <header className="sticky top-0 z-40 border-b border-[#E4E4E7] bg-white/[0.86] backdrop-blur-md">
       <div className="mx-auto flex h-[60px] max-w-5xl items-center justify-between gap-4 pl-5 pr-4 sm:px-6 md:h-16">
         <a href="#about" aria-label="Syahrial Danu — home" className="flex items-center gap-2.5 text-[#18181B]">
-          <LogoMark className="h-[22px] w-[31px]" lifted={phase === "to-terminal"} />
+          <LogoMark className="h-6 w-6" lifted={phase === "to-terminal"} />
           <span className="text-[15px] font-semibold tracking-[-0.01em]">Syahrial Danu</span>
         </a>
 
