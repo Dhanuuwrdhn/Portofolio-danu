@@ -24,7 +24,7 @@ TECH STACK:
 - Comfortable across mobile, web, and backend development
 
 NOTABLE PROJECTS:
-- SPEKTRA (freelance: transmission-tower vulnerability monitoring for PLN UIW Banten, Next.js + NestJS)
+- SPEKTRA (freelance: transmission-tower vulnerability monitoring for PLN ULTG Jakarta Barat, Next.js + NestJS)
 - Invoice·PDF (freelance: Indonesian invoice builder with PDF export, Next.js + NestJS)
 - SentralPart.com (automotive parts e-commerce)
 - UMKM App (mobile POS with inventory management)

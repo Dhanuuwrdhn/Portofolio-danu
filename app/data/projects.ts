@@ -14,10 +14,10 @@ export const projects: Project[] = [
   {
     id: 11,
     title: "SPEKTRA",
-    company: "Freelance · PLN UIW Banten",
+    company: "Freelance · PLN ULTG Jakarta Barat",
     date: "2026-01-01",
     description:
-      "Sistem Pemantauan Kerawanan Transmisi: a monitoring platform for transmission-tower vulnerability at PLN UIW Banten. Field teams see towers, substations and transmission lines on an interactive map, log inspections, and flag towers that need attention, with role-based access for admins and technicians.",
+      "Sistem Pemantauan Kerawanan Transmisi: a monitoring platform for transmission-tower vulnerability at PLN ULTG Jakarta Barat. Field teams see towers, substations and transmission lines on an interactive map, log inspections, and flag towers that need attention, with role-based access for admins and technicians.",
     skills: [
       { id: 1, title: "Next.js" },
       { id: 2, title: "NestJS" },
